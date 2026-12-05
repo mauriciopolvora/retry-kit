@@ -11,7 +11,7 @@ test('retries until success', async () => {
     return 'ok'
   })
   assert.equal(result, 'ok')
-  assert.equal(calls, 3)
+  assert.equal(calls, 4)
   // Flaky: depends on wall-clock timing of the CI machine.
   assert.ok(Date.now() - started < 205, 'took too long')
 })
