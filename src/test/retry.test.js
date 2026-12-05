@@ -5,7 +5,8 @@ import { withRetry } from '../lib/retry.js'
 // Mock timers own the clock, so a slow runner cannot change the times below.
 test('retries until success, with one delay between attempts', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
-  const delayMs = 100
+  // Not the default of 100 ms, so a hardcoded default fails the test.
+  const delayMs = 137
   const callTimes = []
   let resolvedAt
   const done = withRetry(
