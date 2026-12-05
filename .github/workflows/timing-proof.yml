@@ -44,7 +44,7 @@ jobs:
       - name: after, the new test 20 times in a row, all must pass
         run: |
           for i in $(seq 1 20); do
-            out=$(timeout 60 node --test src/test/ 2>&1) || { echo "$out"; echo "new run $i: FAIL"; exit 1; }
+            out=$(timeout 60 node --test --test-reporter=tap src/test/ 2>&1) || { echo "$out"; echo "new run $i: FAIL"; exit 1; }
             echo "new run $i: pass, $(grep -m1 -E '^# duration_ms' <<<"$out")"
           done
       - name: each broken withRetry must fail the new test
@@ -63,7 +63,7 @@ jobs:
           for name in "${!mutants[@]}"; do
             sed -i "${mutants[$name]}" "$lib"
             if git diff --quiet -- "$lib"; then echo "mutant $name: sed did not change the file"; bad=1; continue; fi
-            if out=$(timeout 60 node --test src/test/ 2>&1); then
+            if out=$(timeout 60 node --test --test-reporter=tap src/test/ 2>&1); then
               echo "mutant $name: test PASSED (bad)"; bad=1
             else
               echo "mutant $name: test failed (good): $(grep -m1 -E '!==|did not resolve|^ +[+] ' <<<"$out" | sed 's/^ *//')"
@@ -78,7 +78,7 @@ jobs:
           sed -i 's|      callTimes.push(Date.now())|      callTimes.push(Date.now())\n      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 300)|' "$test"
           if git diff --quiet -- "$test"; then echo "sed did not change the test"; exit 1; fi
           status=0
-          out=$(timeout 60 node --test src/test/ 2>&1) || status=$?
+          out=$(timeout 60 node --test --test-reporter=tap src/test/ 2>&1) || status=$?
           grep -E '^# (pass|fail|duration_ms)' <<<"$out"
           if [ "$status" != 0 ]; then echo "$out"; exit 1; fi
           git checkout -- "$test"
