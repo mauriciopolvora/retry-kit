@@ -2,24 +2,29 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { withRetry } from '../lib/retry.js'
 
-test('retries until success', async (t) => {
+// Mock timers own the clock, so a slow runner cannot change the times below.
+test('retries until success, with one delay between attempts', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] })
   const delayMs = 100
-  let calls = 0
-  const started = performance.now()
-  const result = await withRetry(
+  const callTimes = []
+  let resolvedAt
+  const done = withRetry(
     async () => {
-      calls++
-      if (calls < 3) throw new Error('nope')
+      callTimes.push(Date.now())
+      if (callTimes.length < 3) throw new Error('nope')
       return 'ok'
     },
     { delayMs },
-  )
-  const elapsed = performance.now() - started
-  t.diagnostic(`elapsed ${elapsed.toFixed(1)} ms`)
-  assert.equal(result, 'ok')
-  assert.equal(calls, 3)
-  // Two failures give two waits. The upper bound sits halfway to a third wait, so runner jitter
-  // does not fail the test, but one extra wait or a longer backoff does.
-  assert.ok(elapsed >= 2 * delayMs - 1, `waited ${elapsed} ms, expected 2 waits of ${delayMs} ms`)
-  assert.ok(elapsed < 2.5 * delayMs, `took ${elapsed} ms, expected under ${2.5 * delayMs} ms`)
+  ).then((result) => {
+    resolvedAt = Date.now()
+    return result
+  })
+  for (let ms = 0; ms <= 5 * delayMs && resolvedAt === undefined; ms++) {
+    await new Promise(setImmediate)
+    t.mock.timers.tick(1)
+  }
+  assert.notEqual(resolvedAt, undefined, `withRetry did not resolve within ${5 * delayMs} ms`)
+  assert.equal(await done, 'ok')
+  assert.deepEqual(callTimes, [0, delayMs, 2 * delayMs])
+  assert.equal(resolvedAt, 2 * delayMs)
 })
